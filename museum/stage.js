@@ -7,10 +7,11 @@ const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)
 const ease = { io: t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, out: t => 1 - Math.pow(1 - t, 4), in: t => t * t * t };
 
 // كل قاعة: عدد أقواسها في بلندر، وكم شكلًا مختلفًا منها في الصورة، وأين تُعلّق اللوحة
+// drawn: عدد الأقواس في الصورة إن كانت أقل من bays. تتسع القاعة بنسبتهما، فيبقى كل قوس بحجمه ودقته، وr يُضرب في النسبة نفسها
 export const HALLS = {
   artifacts: { id: 1, bays: 20, kinds: 4, r: 10.62, y: 2.42, w: 1.86, h: 2.5, exp: 1.5, sky: .42, lamp: 1.75, dim: .1, tint: [.62, .78, 1.2],  frame: 0x8a5a2c, plaque: '#F3DDBB', mote: '#FFC98A', water: 0 },
   scholars:  { id: 2, bays: 16, kinds: 3, r: 10.3,  y: 2.05, w: 1.96, h: 2.46, exp: 1.6, sky: .7, lamp: 1.5, dim: .14, tint: [.7, .85, 1.2], frame: 0xc08a3a, plaque: '#2A1808', plate: '#D9AE62', mote: '#FFCB7D', water: 0 },
-  poets:     { id: 3, bays: 13, kinds: 3, r: 10.36, y: 2.25, w: 1.95, h: 2.6,  exp: 1.3, sky: .42, lamp: 1.6, dim: .12, tint: [.72, .86, 1.25], frame: 0xc9983f, plaque: '#1C2A25', plate: '#EADFC6', mote: '#FFD79A', water: 1 },
+  poets:     { id: 3, bays: 18, drawn: 13, kinds: 3, r: 10.36 * 18 / 13, y: 2.25, w: 1.95, h: 2.6,  exp: 1.3, sky: .42, lamp: 1.6, dim: .12, tint: [.72, .86, 1.25], frame: 0xc9983f, plaque: '#1C2A25', plate: '#EADFC6', mote: '#FFD79A', water: 1 },
   scripts:   { id: 4, bays: 9,  kinds: 3, r: 10.35, y: 2.45, w: 3.1,  h: 2.75, exp: 1.05, sky: .95, lamp: 1.35, dim: .4, tint: [1, 1, 1], frame: 0x111111, plaque: '#14161F', mote: '#111111', water: 1 },
 };
 
@@ -91,14 +92,14 @@ export function createStage({ canvas, reduced = false, onSelect, onOpen, onMiss,
   /* ───────────── القاعات ───────────── */
   const hall = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, .05, 80); cam.rotation.order = 'YXZ'; hall.add(cam);
   const EYE = 2, R = 10.05;
-  const U = { tBS: { value: null }, tBL: { value: null }, tCS: { value: null }, tCL: { value: null }, uStep: { value: 1 }, uK: { value: 1 }, uYaw: { value: 0 }, uLampOn: { value: 1 }, uSkyOn: { value: 1 }, uDim: { value: .15 }, uExp: { value: 1 }, uT: T, uWater: { value: 0 }, uFade: { value: 1 }, uFlash: { value: 0 }, uOpen: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) } };
+  const U = { tBS: { value: null }, tBL: { value: null }, tCS: { value: null }, tCL: { value: null }, uStep: { value: 1 }, uBig: { value: 1 }, uK: { value: 1 }, uYaw: { value: 0 }, uLampOn: { value: 1 }, uSkyOn: { value: 1 }, uDim: { value: .15 }, uExp: { value: 1 }, uT: T, uWater: { value: 0 }, uFade: { value: 1 }, uFlash: { value: 0 }, uOpen: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) } };
   const room = new THREE.Group(); hall.add(room);
   const roomMat = new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide, depthWrite: false,
     vertexShader: 'varying vec3 P; void main(){ P = (modelMatrix*vec4(position, 1.)).xyz; gl_Position = projectionMatrix*viewMatrix*vec4(P, 1.); }',
-    fragmentShader: `precision highp float; varying vec3 P; uniform sampler2D tBS, tBL, tCS, tCL; uniform float uStep, uK, uYaw, uLampOn, uSkyOn, uDim, uExp, uT, uWater, uFade, uFlash, uOpen; uniform vec3 uTint; ${DECODE}
+    fragmentShader: `precision highp float; varying vec3 P; uniform sampler2D tBS, tBL, tCS, tCL; uniform float uStep, uBig, uK, uYaw, uLampOn, uSkyOn, uDim, uExp, uT, uWater, uFade, uFlash, uOpen; uniform vec3 uTint; ${DECODE}
     void main(){
-      vec3 d = P - vec3(0., ${EYE.toFixed(1)}, 0.); float lon = atan(d.x, -d.z), lat = atan(d.y, length(d.xz));
-      if (uWater > .5 && P.y < .02){ float n = length(P.xz); if (n < 9.0){ float k = smoothstep(9., 7.5, n); lon += (vn(P.xz*2.6 + uT*.22) - .5)*.010*k; lat += (vn(P.xz*3.4 - uT*.3) - .5)*.014*k; } }
+      vec3 d = P - vec3(0., ${EYE.toFixed(1)}, 0.); float lon = atan(d.x, -d.z), lat = atan(d.y*uBig, length(d.xz));
+      if (uWater > .5 && P.y < .02){ float n = length(P.xz)/uBig; if (n < 9.0){ float k = smoothstep(9., 7.5, n); lon += (vn(P.xz*2.6 + uT*.22) - .5)*.010*k; lat += (vn(P.xz*3.4 - uT*.3) - .5)*.014*k; } }
       float b = floor(lon/uStep + .5), l = lon - b*uStep, n = floor(6.28319/uStep + .5), id = floor(mod(b + n*4. + .5, n)), v = floor(mod(id + .5, uK));
       float u = clamp((v*uStep + l + uStep*.5)/(uK*uStep), .0006, .9994);
       vec3 sk, la; if (lat < .6981){ vec2 t = vec2(u, clamp((lat + .5934)/1.2915, .001, .999)); sk = dec(T2(tBS, t)); la = dec(T2(tBL, t)); }
@@ -115,7 +116,7 @@ export function createStage({ canvas, reduced = false, onSelect, onOpen, onMiss,
   const box = new THREE.BoxGeometry(1, 1, 1), plane = new THREE.PlaneGeometry(1, 1);
   const shadowT = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.shadowColor = '#000'; x.shadowBlur = 24; x.shadowOffsetX = 200; x.fillStyle = '#000'; x.fillRect(-176, 24, 80, 80); return new THREE.CanvasTexture(c); })();
   const fadeT = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, '#000'); g.addColorStop(.35, '#111'); g.addColorStop(1, '#8a8a8a'); x.fillStyle = g; x.fillRect(0, 0, 4, 128); return new THREE.CanvasTexture(c); })();
-  let H = null, items = [], pieces = [], N = 1, STEP = 1, key = null, cur = 0, texs = {};
+  let H = null, items = [], pieces = [], N = 1, STEP = 1, BIG = 1, key = null, cur = 0, texs = {};
   let row = Promise.resolve();
   // إطار فارغ واحد لكل القاعة حتى تصل صورها
   const blanks = {}; function blank(dark){ return blanks[dark] ||= (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 4; const x = c.getContext('2d'); x.fillStyle = dark ? '#171a2b' : '#1a2042'; x.fillRect(0, 0, 4, 4); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })(); }
@@ -133,7 +134,7 @@ export function createStage({ canvas, reduced = false, onSelect, onOpen, onMiss,
       const p = { g, f, sh, fr, pic, pl, rf, a, w: 1, h: 1, lit: 0 }; pieces.push(p); size(p, H.w * .8, Math.min(H.h, H.w * 1.05));
       if (it.imgEl) photo(i, it.imgEl);
     });
-    U.uStep.value = STEP; U.uK.value = H.kinds; U.uDim.value = H.dim; U.uExp.value = H.exp; U.uWater.value = H.water; U.uTint.value.fromArray(H.tint); motes(k);
+    BIG = H.bays / (H.drawn || H.bays); room.scale.setScalar(BIG); U.uBig.value = BIG; U.uStep.value = STEP; U.uK.value = H.kinds; U.uDim.value = H.dim; U.uExp.value = H.exp; U.uWater.value = H.water; U.uTint.value.fromArray(H.tint); motes(k);
   }
   function size(p, w, h){ p.w = w; p.h = h; const y = (H.h - h) * .06; p.pic.scale.set(w, h, 1); p.pic.position.set(0, y, .06); p.fr.scale.set(w + .1, h + .1, .1); p.fr.position.set(0, y, 0); p.sh.scale.set((w + .1) * 1.62, (h + .1) * 1.6, 1); p.sh.position.set(.04, y - .09, -.09);
     p.pl.scale.set(1.62, .27, 1); p.pl.position.set(0, y - h / 2 - .25, .02); p.rf.scale.set(w, h, 1); p.rf.scale.y = -h; p.rf.position.set(0, -2 * H.y - y, .06); }
@@ -176,7 +177,7 @@ export function createStage({ canvas, reduced = false, onSelect, onOpen, onMiss,
     const top = pad.top, bot = Hh - pad.bottom, free = Math.max(Hh * .3, bot - top), D = H.r, artH = H.h + (A < 1 ? .6 : 1.5), artW = H.w + .3;
     const ppm = Math.min(free / artH, W * (A < 1 ? .84 : .5) / artW); F.fov = 2 * Math.atan(Hh / 2 / (ppm * D)) * 180 / Math.PI; F.sx = W / 2; F.sy = top + free / 2 - (A < 1 ? .1 : .16) * ppm; F.d = 0;
     // عند فتح اللوحة: تقترب وتنزاح إلى المساحة الحرة
-    const side = pad.side, sheet = pad.sheet, fw = W - side, fh = Hh - sheet, t2 = side ? 40 : 60, p2 = Math.min((fh - t2 - (side ? 70 : 24)) / (H.h + .35), fw * .84 / (H.w + .12)); F1.fov = F.fov; F1.sx = fw / 2; F1.sy = t2 + (fh - t2) / 2 - (side ? 10 : 0); F1.d = clamp(D - Hh / 2 / Math.tan(F.fov * Math.PI / 360) / p2, -2, 4.6);
+    const side = pad.side, sheet = pad.sheet, fw = W - side, fh = Hh - sheet, t2 = side ? 40 : 60, p2 = Math.min((fh - t2 - (side ? 70 : 24)) / (H.h + .35), fw * .84 / (H.w + .12)); F1.fov = F.fov; F1.sx = fw / 2; F1.sy = t2 + (fh - t2) / 2 - (side ? 10 : 0); F1.d = clamp(D - Hh / 2 / Math.tan(F.fov * Math.PI / 360) / p2, -2, 4.6 * BIG);
   }
   function snap(){ open = openTo; }
   function frame(){ // عدسة تحفظ استقامة الأعمدة: لا ميل للكاميرا، بل إزاحة للصورة

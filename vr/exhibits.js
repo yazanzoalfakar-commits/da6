@@ -7,7 +7,7 @@ export { BOARD, lead };
 
 /* ───── الصور: نسختها المحفوظة مع الموقع أولًا (museum/photos)، وما ليس فيها يُطلب من ويكيميديا كومنز ───── */
 const asked = new Map(), HERE = '../museum/photos/'; let saved = null;
-const local = () => saved ||= fetch(HERE + 'photos.json?v=3').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { saved = null; console.warn('الصور المحفوظة', e.message); return {}; });
+const local = () => saved ||= fetch(HERE + 'photos.json?v=4').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { saved = null; console.warn('الصور المحفوظة', e.message); return {}; });
 export async function photos(list){
   const L = await local(); for (const a of list) if (a.img && !a.photo){ const q = L[a.img]; if (q){ a.photo = HERE + q.src; a.page = q.page; a.by = q.by; a.lic = q.lic; } else if (!a.img.startsWith('File:')) a.photo = '../' + a.img; }
   const need = list.filter(a => !a.photo && a.img); if (!need.length) return;
@@ -31,7 +31,7 @@ export function hang(root, list, cfg, { bays, k = .8, standR, standX, lowres = f
   const frames = inst(box, new THREE.MeshBasicMaterial({ color: cfg.frame, vertexColors: true, toneMapped: false }), N, 'إطارات');
   const shT = canvas(128, 128, g => { g.shadowColor = '#000'; g.shadowBlur = 22; g.shadowOffsetX = 200; g.fillStyle = '#000'; g.fillRect(-170, 30, 68, 68); }), shades = inst(plane, new THREE.MeshBasicMaterial({ map: shT, transparent: true, depthWrite: false, opacity: cfg.shade, color: '#000' }), N, 'ظلال'); shades.renderOrder = 1;
   // الأسماء كلها في صورة واحدة ونداء رسم واحد
-  const PW = 640, PH = 112, cols = 2, rows = Math.ceil(N / cols), names = canvas(PW * cols, PH * rows, g => list.forEach((a, i) => { const x = (i % cols + .5) * PW, y = ((i / cols | 0) + .5) * PH; g.font = '600 50px "El Messiri"'; fit(g, a.short, '600 PX "El Messiri"', 52, PW - 90); const w = g.measureText(a.short).width + 60; if (cfg.plate){ g.fillStyle = cfg.plate; g.beginPath(); g.roundRect(x - w / 2, y - 44, w, 88, 12); g.fill(); } g.fillStyle = cfg.plaque; g.fillText(a.short, x, y + 17); }));
+  const PW = 640, PH = 112, cols = 2, rows = Math.ceil(N / cols), names = canvas(PW * cols, PH * rows, g => list.forEach((a, i) => { const x = (i % cols + .5) * PW, y = ((i / cols | 0) + .5) * PH; g.font = '600 50px "El Messiri"'; const t = a.plate || a.short; fit(g, t, '600 PX "El Messiri"', 52, PW - 90); const w = g.measureText(t).width + 60; if (cfg.plate){ g.fillStyle = cfg.plate; g.beginPath(); g.roundRect(x - w / 2, y - 44, w, 88, 12); g.fill(); } g.fillStyle = cfg.plaque; g.fillText(t, x, y + 17); }));
   const pg = new THREE.BufferGeometry(), pp = [], pu = [], pi = [], gap = [];
   const placeAt = (o, a, x, y, z) => { o.position.set(x * Math.cos(a) + z * Math.sin(a), y, -x * Math.sin(a) + z * Math.cos(a)); o.rotation.set(0, a, 0); };
   list.forEach((a, i) => {
@@ -58,12 +58,13 @@ export function hang(root, list, cfg, { bays, k = .8, standR, standX, lowres = f
   const bt = slate();
   const board = new THREE.Mesh(new THREE.PlaneGeometry(BOARD.w, BOARD.h), flat(bt)); board.name = 'لوحة'; const back = new THREE.Mesh(new THREE.BoxGeometry(BOARD.w + .03, BOARD.h + .03, .024), new THREE.MeshBasicMaterial({ color: '#8a6428', toneMapped: false })); back.position.z = -.014; back.name = 'ظهر اللوحة'; const B = new THREE.Group(); B.add(back, board); B.visible = false; G.add(B); if (cfg.plateY){ stands.count = tags.count = 0; const leg = new THREE.Mesh(new THREE.BoxGeometry(.05, .98, .05).translate(0, -BOARD.h / 2 - .49, -.02), back.material); leg.name = 'ساق اللوحة'; B.add(leg); } board.userData.act = { kind: 'board' };
   let shown = null, want = null, k1 = 0, turn = 0, ready = false;
-  const plain = ({ title, era, place, verse, line, body, fact, img, page, by, lic, n, of }) => ({ title, era, place, verse, line, body, fact, img, page, by, lic, n, of });
+  const plain = ({ title, era, place, verse, line, body, fact, img, page, by, lic, n, of, next }) => ({ title, era, place, verse, line, body, fact, img, page, by, lic, n, of, next });
   async function write(a, fresh){ const me = ++turn, r = await scribe('board', plain(a)).catch(e => { console.warn('لوحة', e.message); return null; }); if (!r) return; if (me !== turn || api.dead){ r.image?.close?.(); return; } api.complete = r.info; lay(bt, r.image); ready = true; if (fresh && shown) api.opened?.(shown); }
+  let up = null; const hangs = async (it, a, ready) => { if (!a.photo || it.src === a.photo) return; it.src = a.photo; await put(it, a, ready).catch(e => console.warn('صورة', e.message)); }, home = it => { if (it.a.pages && it.loaded && it.a.photo && up) hangs(it, it.a, up); };          // تعود صورة الصفحة الأولى كلما فُتحت اللوحة من جديد
   const api = { items, group: G, board, B, get shown(){ return B.visible ? shown : null; }, count: N, complete: null,
     show(it){ want = it; },
     update(dt, head){
-      if (want !== shown){ k1 -= dt * 7; if (k1 <= 0){ k1 = 0; shown = want; ready = false; turn++; if (shown){ shown.page = 0; B.position.set(shown.stand.x, .97 + BOARD.h / 2, shown.stand.z); B.rotation.y = shown.turn; write(shown.a.pages ? shown.a.pages[0] : shown.a, true); } } }
+      if (want !== shown){ k1 -= dt * 7; if (k1 <= 0){ k1 = 0; shown = want; ready = false; turn++; if (shown){ shown.page = 0; home(shown); B.position.set(shown.stand.x, .97 + BOARD.h / 2, shown.stand.z); B.rotation.y = shown.turn; write(shown.a.pages ? shown.a.pages[0] : shown.a, true); } } }
       else if (shown && ready) k1 = Math.min(1, k1 + dt * 5);
       B.visible = !!shown && k1 > .01; const e = k1 * k1 * (3 - 2 * k1); B.scale.set(1, Math.max(.001, e), 1); if (shown) B.position.y = .97 + BOARD.h / 2 * e;
       // النور يتبع الزائر من لوحة إلى لوحة، كما في الموقع
@@ -71,10 +72,10 @@ export function hang(root, list, cfg, { bays, k = .8, standR, standX, lowres = f
     },
     nearest(head, dir, max = 3){ let best = null, bd = max; for (const it of items){ const dx = it.pos.x - head.x, dz = it.pos.z - head.z, d = Math.hypot(dx, dz); if (d < bd && (dx * dir.x + dz * dir.z) / d > .55){ bd = d; best = it; } } return best; },
     // الصفحة التالية من لوحة لها صفحات، وتتبدل الصورة المعلقة إن كان للصفحة صورة
-    async turn(it, ready){ const P = it.a.pages; if (!P) return; it.page = ((it.page || 0) + 1) % P.length; const a = P[it.page]; write(a); if (a.img){ await photos(P); if (a.photo && it.src !== a.photo){ it.src = a.photo; await put(it, a, ready).catch(e => console.warn('صورة', e.message)); } } },
-    async load(ready){
+    async turn(it, ready){ const P = it.a.pages; if (!P) return; it.page = ((it.page || 0) + 1) % P.length; const a = P[it.page]; write(a); if (a.img){ await photos(P); await hangs(it, a, ready); } },
+    async load(ready){ up = ready;
       await photos(list); let done = 0; const q = [...items], one = async () => { for (let it; (it = q.shift());){ if (!it.a.photo || api.dead) continue; try { it.src = it.a.photo; await put(it, it.a, ready); done++; } catch (e){ console.warn('صورة', it.a.short, e.message); } } }; await Promise.all([one(), one(), one()]); return done; }
   };
-  async function put(it, a, ready){ const im = await bitmap(a.photo); if (api.dead){ im.close(); return; } const t = new THREE.Texture(im); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; t.onUpdate = () => { im.close(); t.onUpdate = null; }; const r = im.width / im.height; let w = cfg.w, h = w / r; if (h > cfg.h){ h = cfg.h; w = h * r; } await ready(t); if (api.dead){ t.dispose(); return; } const old = it.pic.material.map; it.pic.material.map = t; old.dispose(); size(it, w, h); it.loaded = true; }
+  async function put(it, a, ready){ const im = await bitmap(a.photo); if (api.dead){ im.close(); return; } const t = new THREE.Texture(im); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; t.onUpdate = () => { im.close(); t.onUpdate = null; }; const r = im.width / im.height; let w = cfg.w, h = w / r; if (h > cfg.h){ h = cfg.h; w = h * r; } await ready(t); if (api.dead || it.src !== a.photo){ t.dispose(); return; } const old = it.pic.material.map; it.pic.material.map = t; old.dispose(); size(it, w, h); it.loaded = true; }
   api.reflect = [frames, ...items.map(i => i.pic), stands]; return api;
 }

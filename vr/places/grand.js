@@ -1,6 +1,6 @@
 // القاعات الثلاث الكبرى. الشعراء: سوق عكاظ وقبة النابغة وبحور الشعر. العلماء: بيت الحكمة ودوائر الخليل وشجرة الاشتقاق. الآثار: حفرة تنقيب يصعد منها الرمل كلمةً تتبدل خطوطها
 import * as THREE from 'three';
-import { ARTIFACTS, SCHOLARS, POETS } from '../../museum/exhibits.js?v=20261225-1';
+import { ARTIFACTS, SCHOLARS, POETS } from '../../museum/exhibits.js?v=20261227-1';
 import { baked, grab, V, sky, glows, dust, flame, mirror, canvas, fit, wrap, flat, texture, time, TAU, small, clamp } from '../kit.js';
 import { hang } from '../exhibits.js';
 import { ROOTS, PEN } from '../boards.js';
@@ -8,9 +8,11 @@ import { scribe, slate, lay } from '../scribe.js';
 import { exitGate } from '../door.js';
 import { gold, merge, METAL } from './lobby.js';
 
+// بيوت الشعراء هنا ثلاثة عشر بيتًا مخبوزة. ومن زاد عليها يشارك بيت شاعر قريب منه (beside في museum/exhibits.js) صفحةً ثانية من لوحته
+const HOMES = 13, POEM = POETS.slice(0, HOMES).map(a => { const b = POETS.slice(HOMES).find(q => q.beside === a.short); if (!b) return a; const P = [a, b].map((p, n) => ({ ...p, n, of: 2, next: (n ? a : b).short })); return { ...a, plate: `${a.short} · ${b.short}`, pages: P }; });
 // r: موضع الصورة، y: ارتفاع مركزها، in/out: حدا المشي، door: موضع باب العودة
 export const GRAND = {
-  poets: { file: 'hall-3-poets', list: POETS, title: 'قاعة الشعراء', sub: 'سوق عكاظ وبيت الشعر', N: 13, R: 11.5, kinds: 1, uv: 40, r: 11.42, y: 2.12, w: 1.5, h: 1.72, frame: '#d2a04a', plaque: '#2a1408', plate: '#E8C784', plateS: 1.2, plateY: 3.68, plateZ: -.045, shade: .5, stand: [9.8, 2.1], in: 5.12, out: 9.3, door: 7.75, near: 1.1, start: 6.5, surface: 'stone' },
+  poets: { file: 'hall-3-poets', list: POEM, title: 'قاعة الشعراء', sub: 'سوق عكاظ وبيت الشعر', N: 13, R: 11.5, kinds: 1, uv: 40, r: 11.42, y: 2.12, w: 1.5, h: 1.72, frame: '#d2a04a', plaque: '#2a1408', plate: '#E8C784', plateS: 1.2, plateY: 3.68, plateZ: -.045, shade: .5, stand: [9.8, 2.1], in: 5.12, out: 9.3, door: 7.75, near: 1.1, start: 6.5, surface: 'stone' },
   scholars: { file: 'hall-2-scholars', list: SCHOLARS, title: 'قاعة علماء اللغة', sub: 'بيت الحكمة', N: 16, R: 13.0, kinds: 1, room: true, uv: 29, r: 13.36, y: 2.62, w: 1.9, h: 1.95, frame: '#d2a04a', plaque: '#14204a', plate: '#E6BC68', plateS: 1.25, plateY: 4.22, plateZ: .52, shade: .6, stand: [11.6, 1.6], in: 2.95, out: 11.0, door: 11.5, near: 1.25, start: 9.4, surface: 'marble' },
   artifacts: { file: 'hall-1-artifacts', list: ARTIFACTS, title: 'قاعة آثار اللغة', sub: 'رحلة الحرف من النقش إلى المعجم', N: 20, R: 13.5, kinds: 4, uv: 32, r: 14.0, y: 2.46, w: 1.75, h: 1.55, frame: '#a06c34', plaque: '#2a1408', plate: '#EBCB92', plateS: 1.25, plateY: 4.55, plateZ: .82, shade: .6, stand: [11.7, 1.55], in: 4.2, out: 11.5, door: 12.1, near: 1.3, start: 9.8, surface: 'stone' } };
 
@@ -154,7 +156,7 @@ export function grandPlace(key){
       mat.center.side = THREE.DoubleSide; const above = m.center.clone(); { const g = m.center.geometry, p = g.attributes.position, q = g.index.array, k = []; for (let i = 0; i < q.length; i += 3) if (p.getY(q[i]) > -.03 && p.getY(q[i + 1]) > -.03 && p.getY(q[i + 2]) > -.03) k.push(q[i], q[i + 1], q[i + 2]); const n = new THREE.BufferGeometry(); n.attributes = g.attributes; n.setIndex(k); above.geometry = n; } const seen = solid.map(o => o === m.center ? above : o);
       root.add(floor(key, H, mat.floor.map, girih)); mirror(root, api.headset || small ? seen : [...seen, props, ...pieces.reflect]);
       const gate = await exitGate(); gate.position.set(D.x, 0, D.z); gate.rotation.y = th; root.add(gate); this.doors = [gate.userData.door]; gate.userData.door.userData.near = H.near;
-      pieces.opened = () => api.audio.open(); this.pieces = pieces; this.dynamic = [pieces.board];
+      pieces.opened = () => api.audio.open(); pieces.board.userData.act = { kind: 'board', run: () => { const it = pieces.shown; if (!it?.a.pages) return false; api.audio.open(); pieces.turn(it, api.upload); return true; } }; this.pieces = pieces; this.dynamic = [pieces.board];
     },
     after(api, n = 0){ const me = pieces; if (!n) L.tree?.rest(api.upload); me.load(api.upload).catch(e => { if (me.dead) return; if (n < 4) return setTimeout(() => { if (!me.dead) this.after(api, n + 1); }, 2500 * (n + 1)); console.warn('تعذّر تحميل الصور', e.message); }); },
     targets(){ return [...pieces.items.map(i => i.pic), ...this.doorMeshes, ...(pieces.B.visible ? [pieces.board] : [])]; },

@@ -84,7 +84,7 @@ function fail(t, k = ''){ again = k; $('err').hidden = false; $('err-t').textCon
 /* ───── الأفعال: باب، ومعروض، ومقعد، وزر ───── */
 function act(a, hit){
   if (busy) return; audio.unlock(); audio.click();
-  if (a.kind === 'door') travel(a.to); else if (a.kind === 'exhibit'){ if (!renderer.xr.isPresenting) sheet(a.it.a); } else if (a.kind === 'board'){ if (!renderer.xr.isPresenting && now.pieces?.shown) sheet(now.pieces.shown.a); } else a.run?.(hit);
+  if (a.kind === 'door') travel(a.to); else if (a.kind === 'exhibit'){ if (!renderer.xr.isPresenting) sheet(a.it.a); } else if (a.kind === 'board'){ if (a.run?.()) return; if (!renderer.xr.isPresenting && now.pieces?.shown) sheet(now.pieces.shown.a); } else a.run?.(hit);
 }
 let close = null; function near(it){ if (it === close) return; close = it; const b = $('read'); b.hidden = !it || renderer.xr.isPresenting || !$('sheet').hidden; if (it) b.textContent = 'اقرأ عن: ' + it.a.short; }
 $('read').onclick = () => close && sheet(close.a);
@@ -93,8 +93,11 @@ function sheet(a){
   const link = (p, q) => { if (!q.page && q.img?.startsWith('museum:')){ p.append(`${q.by} · ${q.lic}`); return; } const l = document.createElement('a'); l.href = q.page || 'https://commons.wikimedia.org/wiki/' + encodeURIComponent(q.img); l.target = '_blank'; l.rel = 'noopener'; l.textContent = q.by ? `${q.by} · ${q.lic}` : 'ويكيميديا كومنز'; p.append(l); };
   s.classList.toggle('long', !!a.src); const im = $('s-img'); im.hidden = !a.photo || !!a.src; if (a.src){ story(a, el, link); photos(a.pages).then(() => { if (!s.hidden && T.dataset.k === a.short) for (const p of a.pages) for (const i of T.querySelectorAll('img')) if (i.dataset.t === p.img && p.photo && !i.src) i.src = p.photo; }).catch(() => {}); T.dataset.k = a.short; s.scrollTop = 0; $('close').focus({ preventScroll: true }); return; } T.dataset.k = '';
   if (a.photo){ im.src = a.photo; im.alt = a.title; }
-  el('h2', a.title); el('p', `${a.era} · ${a.place}`, 'era'); { const v = el('p', '', 'verse'); v.innerHTML = a.verse || ''; } if (lead(a)) el('p', lead(a)); for (const p of a.body) el('p', p); if (a.fact) el('p', 'هل تعلم؟ ' + a.fact); link(el('p', 'مصدر الصورة: '), a); s.scrollTop = 0; $('close').focus({ preventScroll: true });
+  el('h2', a.title); el('p', `${a.era} · ${a.place}`, 'era'); { const v = el('p', '', 'verse'); v.innerHTML = a.verse || ''; } if (lead(a)) el('p', lead(a)); for (const p of a.body) el('p', p); if (a.fact) el('p', 'هل تعلم؟ ' + a.fact); link(el('p', 'مصدر الصورة: '), a);
+  for (const g of a.pages?.slice(1) || []) guest(g, el, link); s.scrollTop = 0; $('close').focus({ preventScroll: true });
 }
+// شاعر يشارك غيره بيته: يُقرأ بعده في الصفحة نفسها
+function guest(g, el, link){ const h = el('h2', g.title), i = document.createElement('img'); h.style.marginTop = '40px'; i.alt = g.title; const src = () => { if (g.photo){ i.src = g.photo; h.after(i); } }; g.photo ? src() : photos([g]).then(() => { src(); at.textContent = 'مصدر الصورة: '; link(at, g); }).catch(() => {}); el('p', `${g.era} · ${g.place}`, 'era'); el('p', '', 'verse').innerHTML = g.verse; for (const p of g.body) el('p', p); el('p', 'هل تعلم؟ ' + g.fact); const at = el('p', 'مصدر الصورة: '); link(at, g); }
 // صفحة القراءة للعصور والإنجازات: كل جزء معه صورته واسمها وصاحبها
 function story(a, el, link){
   const e = a.src, fig = p => { if (!p.img) return; const f = el('figure', ''), i = document.createElement('img'), c = document.createElement('figcaption'); i.dataset.t = p.img; i.alt = p.cap || p.title; i.decoding = 'async'; if (p.photo) i.src = p.photo; c.textContent = p.cap || ''; if (p.img.startsWith('File:')){ const s = document.createElement('small'); s.textContent = 'الصورة: '; link(s, p); c.append(s); } f.append(i, c); };

@@ -1,6 +1,6 @@
 // قاعة الخط (والكبرى في grand.js، والإنجازات في science.js): قوس مخبوز يُنسخ حول الدائرة، وأرض مصقولة، ومعروضات، وباب العودة إلى البهو في الوسط
 import * as THREE from 'three';
-import { SCRIPTS } from '../../museum/exhibits.js?v=20261225-1';
+import { SCRIPTS } from '../../museum/exhibits.js?v=20261227-1';
 import { baked, gloss, mirror, sky, glows, dust, TAU, small, canvas, texture } from '../kit.js';
 import { hang } from '../exhibits.js';
 import { exitGate } from '../door.js';
